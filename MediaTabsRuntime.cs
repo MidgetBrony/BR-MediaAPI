@@ -340,51 +340,96 @@ namespace BR_MediaAPI
                 BuildGroups(selectedKey);
             }
 
+
             private void BuildGroups(string selectedKey = null)
             {
-                if (Definition.LibraryGroups == null || Definition.LibraryGroups.Count == 0) return;
-                Label(groupsRoot, "Console", 38).fontStyle = FontStyles.Bold;
+                var groups = (Definition.LibraryGroups ?? Array.Empty<MediaLibraryGroupDefinition>())
+                    .Where(group => group != null).ToArray();
+                if (groups.Length == 0) return;
+                TMP_Text heading = Label(groupsRoot, "Console", 38);
+                heading.fontStyle = FontStyles.Bold;
                 RectTransform tabsRow = Row(groupsRoot, "Library Group Tabs", 72);
                 HorizontalLayoutGroup tabsLayout = tabsRow.GetComponent<HorizontalLayoutGroup>();
-                tabsLayout.childForceExpandWidth = true;
+                tabsLayout.childForceExpandWidth = false;
                 tabsLayout.spacing = 8;
-                foreach (MediaLibraryGroupDefinition libraryGroup in Definition.LibraryGroups)
+                RectTransform hostRoot = Rect("Selected Library Group Settings", groupsRoot);
+                var layout = hostRoot.gameObject.AddComponent<VerticalLayoutGroup>();
+                layout.childControlWidth = true; layout.childControlHeight = true;
+                layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+                hostRoot.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                int selectedIndex = Array.FindIndex(groups, group =>
+                    string.Equals(group.Key, selectedKey, StringComparison.OrdinalIgnoreCase));
+                if (selectedIndex < 0) selectedIndex = 0;
+                int pageSize = LibraryGroupPagination.PageSize(groups.Length);
+                int pages = LibraryGroupPagination.PageCount(groups.Length);
+                ShowPage(LibraryGroupPagination.PageOf(selectedIndex, groups.Length), selectedIndex, 0);
+                Separator(groupsRoot);
+
+                void ShowPage(int page, int targetIndex, int navigationDirection)
                 {
-                    if (libraryGroup == null) continue;
-                    ActionButton(tabsRow, libraryGroup.DisplayName, () => SelectGroup(libraryGroup));
-                    RectTransform host = Rect("Library Group " + libraryGroup.Key, groupsRoot);
-                    var size = host.gameObject.AddComponent<LayoutElement>();
-                    size.minHeight = 0; size.preferredHeight = -1; size.flexibleHeight = 0;
-                    var hostLayout = host.gameObject.AddComponent<VerticalLayoutGroup>();
-                    hostLayout.childControlWidth = true; hostLayout.childControlHeight = true;
-                    hostLayout.childForceExpandWidth = true; hostLayout.childForceExpandHeight = false;
-                    host.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                    if (page < 0 || page >= pages || targetIndex < 0 || targetIndex >= groups.Length) return;
+                    for (int i = tabsRow.childCount - 1; i >= 0; i--)
+                    {
+                        GameObject previous = tabsRow.GetChild(i).gameObject;
+                        previous.SetActive(false);
+                        Object.Destroy(previous);
+                    }
+                    heading.text = pages == 1 ? "Console" : $"Console  ({page + 1}/{pages})";
+                    int first = page * pageSize;
+                    Button previousPage = pages > 1 ? CreatePager("<", page > 0, () => ShowPage(page - 1, first - pageSize, -1)) : null;
+                    Button target = null, firstTab = null;
+                    for (int i = first; i < Math.Min(first + pageSize, groups.Length); i++)
+                    {
+                        MediaLibraryGroupDefinition group = groups[i];
+                        Button tab = ActionButton(tabsRow, group.DisplayName, () => SelectGroup(group, hostRoot));
+                        firstTab ??= tab;
+                        if (i == targetIndex) target = tab;
+                    }
+                    Button nextPage = pages > 1 ? CreatePager(">", page + 1 < pages, () => ShowPage(page + 1, first + pageSize, 1)) : null;
+                    SelectGroup(groups[targetIndex], hostRoot);
+                    Screen.SetDefaultSelectable(target ?? firstTab);
+                    if (navigationDirection != 0 && UnityEngine.EventSystems.EventSystem.current != null)
+                    {
+                        Button arrow = navigationDirection > 0 ? nextPage : previousPage;
+                        Button focus = arrow != null && arrow.interactable ? arrow : target ?? firstTab;
+                        if (focus != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(focus.gameObject);
+                    }
+                }
+
+                Button CreatePager(string text, bool enabled, Action changePage)
+                {
+                    Button button = ActionButton(tabsRow, text, changePage);
+                    LayoutElement size = button.GetComponent<LayoutElement>();
+                    size.minWidth = size.preferredWidth = 64;
+                    size.flexibleWidth = 0;
+                    button.interactable = enabled;
+                    return button;
+                }
+            }
+
+            private void SelectGroup(MediaLibraryGroupDefinition libraryGroup, Transform hostRoot)
+            {
+                if (!groupHosts.TryGetValue(libraryGroup, out GameObject activeHost))
+                {
+                    // The full catalog can be large. Render the settings panel only
+                    // when its tab is first opened, rather than building every panel.
+                    RectTransform host = Rect("Library Group " + libraryGroup.Key, hostRoot);
+                    activeHost = host.gameObject;
+                    var layout = activeHost.AddComponent<VerticalLayoutGroup>();
+                    layout.childControlWidth = true; layout.childControlHeight = true;
+                    layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+                    activeHost.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                     if (libraryGroup.SettingsSection != null)
                     {
                         libraryGroup.SettingsSection.VisibleInModSettings = false;
                         ModsPanel.ModsPanelApi.RenderEmbeddedSection(libraryGroup.SettingsSection, host, bodyTemplate);
                     }
-                    host.gameObject.SetActive(false);
-                    groupHosts.Add(libraryGroup, host.gameObject);
+                    groupHosts.Add(libraryGroup, activeHost);
                 }
-                selectedGroup = Definition.LibraryGroups.FirstOrDefault(group => group != null &&
-                    string.Equals(group.Key, selectedKey, StringComparison.OrdinalIgnoreCase))
-                    ?? Definition.LibraryGroups.FirstOrDefault(group => group != null);
-                if (selectedGroup != null)
-                {
-                    groupHosts[selectedGroup].SetActive(true);
-                    Screen.SetDefaultSelectable(tabsRow.GetComponentInChildren<Button>());
-                }
-                Separator(groupsRoot);
-            }
-
-            private void SelectGroup(MediaLibraryGroupDefinition libraryGroup)
-            {
                 selectedGroup = libraryGroup;
                 foreach (KeyValuePair<MediaLibraryGroupDefinition, GameObject> pair in groupHosts)
                     if (pair.Value != null) pair.Value.SetActive(ReferenceEquals(pair.Key, libraryGroup));
             }
-
             private void Browse() => Run(() =>
             {
                 string[] selected = StandaloneFileBrowser.OpenFolderPanel(Definition.LibraryFolder.BrowseTitle,
