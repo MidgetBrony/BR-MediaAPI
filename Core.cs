@@ -13,7 +13,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(BR_MediaAPI.Core), "BR-MediaAPI", "1.1.24", "Rusty", null)]
+[assembly: MelonInfo(typeof(BR_MediaAPI.Core), "BR-MediaAPI", "1.1.25", "Rusty", null)]
 [assembly: MelonGame("NestedLoop", "BOXROOM")]
 [assembly: MelonAdditionalDependencies("ModsPanel")]
 
@@ -26,7 +26,6 @@ namespace BR_MediaAPI
             MediaApi.SetLogger(LoggerInstance);
             SharedMediaCasePrefabs.Load();
             PlaceableManager.PlaceableDataLoaded += MediaApi.RegisterSourceBoxes;
-            LoggerInstance.Msg("Ready. Custom media types and native media visual overrides may now register through MediaApi.");
         }
 
         public override void OnDeinitializeMelon()

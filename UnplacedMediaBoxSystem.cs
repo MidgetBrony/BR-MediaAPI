@@ -218,7 +218,6 @@ namespace BR_MediaAPI
                     new Action<PlaceableMediaContainer, int>((_, _) => Fill()));
             }
             initialized = true;
-            MelonLogger.Msg($"{definition.SourceBoxName} initialized with {containers.Length} media container(s).");
             StartCoroutine(WaitForRoomThenFill());
         }
 
@@ -232,17 +231,13 @@ namespace BR_MediaAPI
         private void Fill()
         {
             if (!canFill || definition == null) return;
-            int available = 0;
-            int placed = 0;
             foreach (IMediaItem item in definition.Library.GetKnownItems().OrderBy(value => value.DisplayName, StringComparer.OrdinalIgnoreCase))
             {
                 if (item == null || item.IsSpawned || item.IsInHand || !item.IsFullyLoaded) continue;
                 if (PlaceableMediaContainer.IsMediaReserved(item.Ref)) continue;
-                available++;
-                if (TryPlace(item)) { placed++; continue; }
+                if (TryPlace(item)) continue;
                 break;
             }
-            MelonLogger.Msg($"{definition.SourceBoxName} fill: {available} available, {placed} placed.");
         }
 
         private bool TryPlace(IMediaItem item)

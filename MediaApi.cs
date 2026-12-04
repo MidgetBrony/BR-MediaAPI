@@ -49,7 +49,6 @@ namespace BR_MediaAPI
                     throw new InvalidOperationException($"Media visual override '{definition.Key}' is already registered.");
                 VisualOverrides.Add(definition.Key, definition);
             }
-            logger?.Msg($"Registered media visual override '{definition.Key}'.");
             NativeMediaVisualOverrides.RefreshAll();
         }
 
@@ -108,7 +107,6 @@ namespace BR_MediaAPI
             MediaLibraryFolderPanel.Register(definition);
             if (loadAfterRegistration) definition.LibraryFolder.Reload();
 
-            logger?.Msg($"Registered {definition.DisplayName} ({definition.Key}, ID {definition.Id}).");
             Registered?.Invoke(definition);
         }
 
@@ -134,7 +132,6 @@ namespace BR_MediaAPI
             UnplacedMediaBoxSystem.Unregister(definition);
             MediaLibraryFolderPanel.Unregister(definition);
             MediaAvailabilityChanged?.Invoke();
-            logger?.Msg($"Unregistered {definition.DisplayName} ({definition.Key}, ID {definition.Id}).");
             return true;
         }
 
@@ -160,7 +157,6 @@ namespace BR_MediaAPI
                 definition.LibraryGroups = replacement;
             }
             MediaTabsRuntime.RefreshLibraryGroups(definition);
-            logger?.Msg($"Updated {definition.DisplayName} library groups ({replacement.Length}).");
             return true;
         }
 
@@ -217,7 +213,6 @@ namespace BR_MediaAPI
             MediaTypeDefinition[] definitions;
             lock (Sync) definitions = ById.Values.ToArray();
 
-            int reset = 0;
             foreach (MediaTypeDefinition definition in definitions)
             {
                 try
@@ -227,7 +222,6 @@ namespace BR_MediaAPI
                         if (item == null) continue;
                         item.IsSpawned = false;
                         item.IsInHand = false;
-                        reset++;
                     }
                 }
                 catch (Exception ex)
@@ -236,8 +230,6 @@ namespace BR_MediaAPI
                 }
             }
 
-            if (reset > 0)
-                logger?.Msg($"Reset transient placement state for {reset} custom media item(s).");
         }
 
         internal static void AttachRegisteredLibraries()
